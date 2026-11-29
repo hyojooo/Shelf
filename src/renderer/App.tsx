@@ -153,6 +153,7 @@ export default function App() {
           notes?: string;
           message?: string;
           percent?: number;
+          phase?: 'check' | 'download';
         }) => {
           setUpdateDismissed(false);
           if (st.status === 'available')
@@ -165,7 +166,14 @@ export default function App() {
           else if (st.status === 'downloaded')
             setUpdate(useStore.getState().updateInfo, 'downloaded');
           else if (st.status === 'error') {
-            setUpdate({ version: '', notes: st.message ?? '' }, 'error');
+            setUpdate(
+              {
+                version: '',
+                notes: st.message ?? '',
+                phase: st.phase === 'download' ? 'download' : 'check',
+              },
+              'error',
+            );
           } else if (st.status === 'progress') {
             setUpdatePercent(st.percent ?? 0);
             setUpdate(
@@ -497,6 +505,7 @@ export default function App() {
             notes={updateInfo?.notes ?? ''}
             percent={updatePercent}
             errorText={updateInfo?.notes ?? ''}
+            errorPhase={updateInfo?.phase ?? 'check'}
             onDismiss={() => setUpdateDismissed(true)}
             onDownload={() => {
               setUpdate(updateInfo, 'progress');

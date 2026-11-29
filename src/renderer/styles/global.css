@@ -1585,3 +1585,38 @@ body {
     opacity: 0;
   }
 }
+
+/* ── Release notes：引用块 / 代码块 / 一级标题 ─────────────── */
+
+.upd-h--top {
+  margin-top: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.upd-quote {
+  margin: 0 0 8px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--text);
+  opacity: 0.9;
+  white-space: pre-wrap;
+}
+
+.upd-pre {
+  margin: 0 0 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: pre;
+}

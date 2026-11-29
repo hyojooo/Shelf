@@ -82,5 +82,7 @@
   "alert.pasteError": "붙여넣기 단축키를 보낼 수 없습니다. 「시스템 설정 → 개인 정보 보호 및 보안 → 손쉬운 사용 / 자동화」에서 Shelf를 허용하거나 「복사」 후 수동으로 붙여넣으세요.",
   "settings.capturePlaceholder": "— 단축키를 누르세요 —",
   "settings.captureHint": "Esc 또는 다른 곳을 클릭하면 취소",
-  "settings.needModifier": "수정 키(⌘ / ⌃ / ⌥ / ⇧)를 하나 이상 누르세요"
+  "settings.needModifier": "수정 키(⌘ / ⌃ / ⌥ / ⇧)를 하나 이상 누르세요",
+  "update.downloadFailed": "업데이트 실패",
+  "update.downloadFailedSub": "업데이트 다운로드 중 문제가 발생했습니다"
 }

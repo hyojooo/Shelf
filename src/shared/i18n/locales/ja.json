@@ -82,5 +82,7 @@
   "alert.pasteError": "貼り付けショートカットを送信できませんでした。「システム設定 → プライバシーとセキュリティ → アクセシビリティ / 自動操作」で Shelf を許可するか、「コピー」して手動で貼り付けてください。",
   "settings.capturePlaceholder": "— ショートカットを押す —",
   "settings.captureHint": "Esc または別の場所をクリックでキャンセル",
-  "settings.needModifier": "修飾キー（⌘ / ⌃ / ⌥ / ⇧）を少なくとも 1 つ押してください"
+  "settings.needModifier": "修飾キー（⌘ / ⌃ / ⌥ / ⇧）を少なくとも 1 つ押してください",
+  "update.downloadFailed": "アップデートに失敗しました",
+  "update.downloadFailedSub": "アップデートのダウンロード中に問題が発生しました"
 }

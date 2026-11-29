@@ -4,6 +4,8 @@ import type { Clip, ClipTab, Settings } from '../../shared/types'
 export interface UpdateInfo {
   version: string
   notes: string
+  /** 错误来源：check = 检查更新失败，download = 下载更新失败 */
+  phase?: 'check' | 'download'
 }
 
 interface UIState {

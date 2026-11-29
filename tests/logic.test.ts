@@ -3,6 +3,7 @@
 import { computeTextHash, computeImageHash } from '../src/shared/hash.ts'
 import { filterClips, fuzzyScore, formatTimestamp } from '../src/shared/search.ts'
 import { selectForCleanup } from '../src/shared/cleanup.ts'
+import { shouldSurfaceUpdateError } from '../src/shared/updater.ts'
 import { ok, equal, strictEqual, deepStrictEqual } from 'node:assert'
 
 let passed = 0
@@ -136,3 +137,16 @@ function notEqual(a: unknown, b: unknown) {
 }
 
 console.log(`\n全部通过：${passed} 个用例 \u2705`)
+
+
+console.log('功能5：更新错误的呈现策略')
+test('后台自动检查失败不打扰用户（静默）', () => {
+  strictEqual(shouldSurfaceUpdateError('check', false), false)
+})
+test('用户主动检查失败要提示', () => {
+  strictEqual(shouldSurfaceUpdateError('check', true), true)
+})
+test('下载失败一律提示（无论是否用户主动）', () => {
+  strictEqual(shouldSurfaceUpdateError('download', false), true)
+  strictEqual(shouldSurfaceUpdateError('download', true), true)
+})

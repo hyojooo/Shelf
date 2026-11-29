@@ -82,5 +82,7 @@
   "alert.pasteError": "粘贴快捷键发送失败。请在「系统设置 → 隐私与安全性 → 辅助功能 / 自动化」中允许 Shelf，或改用「复制」后手动粘贴。",
   "settings.capturePlaceholder": "— 请按下组合键 —",
   "settings.captureHint": "按 Esc 或点击别处取消",
-  "settings.needModifier": "请至少按住一个修饰键（⌘ / ⌃ / ⌥ / ⇧）"
+  "settings.needModifier": "请至少按住一个修饰键（⌘ / ⌃ / ⌥ / ⇧）",
+  "update.downloadFailed": "更新失败",
+  "update.downloadFailedSub": "下载更新时出现问题"
 }

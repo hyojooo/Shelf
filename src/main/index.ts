@@ -296,10 +296,11 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  // 启动后自动检查更新（README 承诺的行为），之后每 6 小时一次
+  // 启动后自动检查更新（README 承诺的行为），之后每 6 小时一次。
+  // 自动检查失败不弹窗（受限网络下连不上 GitHub 很常见），只写日志。
   if (!isDev) {
-    setTimeout(() => void checkForUpdates(), 4000);
-    setInterval(() => void checkForUpdates(), 6 * 60 * 60 * 1000).unref();
+    setTimeout(() => void checkForUpdates(false), 4000);
+    setInterval(() => void checkForUpdates(false), 6 * 60 * 60 * 1000).unref();
   }
 
   // —— IPC 处理 ——
@@ -412,7 +413,8 @@ async function bootstrap(): Promise<void> {
     return next;
   });
 
-  ipcMain.handle(IPC.CHECK_UPDATE, () => checkForUpdates());
+  // 用户在偏好设置里主动点「检查更新」——失败要弹窗告知
+  ipcMain.handle(IPC.CHECK_UPDATE, () => checkForUpdates(true));
   ipcMain.handle(IPC.DOWNLOAD_UPDATE, () => downloadUpdate());
   ipcMain.handle(IPC.GET_VERSION, () => app.getVersion());
   ipcMain.handle(IPC.GET_IMAGE_URL, (_e, payload: unknown) => {
@@ -464,7 +466,12 @@ app
 app.on('before-quit', (e) => {
   if (quitting || installing) return;
   quitting = true;
-  // Electron 不会等待异步监听器：必须阻止默认退出，flush 完成后显式 exit
+  // Electron 不会等待异步监听器：必须阻止默认退出，flush 完成后再退出。
+  // 注意不能用 app.exit()：它会跳过 will-quit / quit 事件，
+  // 而 electron-updater 的「退出时自动安装」恰恰挂在 quit 事件上——
+  // 用 app.exit() 会导致已下载的更新永远不被安装。
+  // flush 完成后走正常 app.quit()，第二次进入本监听器时 quitting 已为
+  // true 直接放行，让完整退出流程（含 quit 事件）走完。
   e.preventDefault();
   void (async () => {
     try {
@@ -474,7 +481,7 @@ app.on('before-quit', (e) => {
     } catch (err) {
       console.error('[quit] flush failed', err);
     }
-    app.exit(0);
+    app.quit();
   })();
 });
 

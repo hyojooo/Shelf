@@ -33,7 +33,15 @@ mac:
     NSAppleEventsUsageDescription: Shelf needs to activate the app you were using so pasted content lands at the right cursor position.
     NSAccessibilityUsageDescription: Shelf needs Accessibility permission to send Command+V to the app you are currently using.
   target:
+    # dmg 给用户手动下载安装
     - target: dmg
+      arch:
+        - x64
+        - arm64
+    # zip 是 electron-updater 在 macOS 上做自动更新的**必需**产物：
+    # MacUpdater 会执行 findFile(files, 'zip', ['pkg','dmg'])，找不到 zip 就直接抛
+    # "ZIP file not provided"。只有 dmg 的话应用内点「下载并安装」必然失败。
+    - target: zip
       arch:
         - x64
         - arm64

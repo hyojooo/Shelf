@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLang, useT } from '../i18n';
+import { renderNotes } from './releaseNotes';
 
 export interface UpdateDialogProps {
   status: 'available' | 'progress' | 'downloaded' | 'error';
@@ -7,106 +8,12 @@ export interface UpdateDialogProps {
   notes: string;
   percent?: number;
   errorText?: string;
+  /** 区分「检查更新失败」与「下载更新失败」，两者的文案与排查方向不同 */
+  errorPhase?: 'check' | 'download';
   onDismiss: () => void;
   onDownload: () => void;
   onRetry: () => void;
   onInstall: () => void;
-}
-
-const CJK =
-  /[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\u30a1-\u30fc\uac00-\ud7af]/;
-const BULLET = /^\s*[-*•]\s+/;
-const HEADING = /^\s*#{1,6}\s+/;
-const INLINE = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
-
-function filterByLang(md: string, lang: string): string {
-  const wantCJK = /^(zh|ja|ko)/.test(lang);
-  const lines = md.split(/\r?\n/);
-  const out: string[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    if (BULLET.test(lines[i])) {
-      const group: string[] = [];
-      while (i < lines.length && BULLET.test(lines[i])) group.push(lines[i++]);
-      const mixed =
-        group.some((l) => CJK.test(l)) && group.some((l) => !CJK.test(l));
-      out.push(
-        ...(mixed ? group.filter((l) => CJK.test(l) === wantCJK) : group),
-      );
-      continue;
-    }
-    out.push(lines[i++]);
-  }
-  return out.join('\n');
-}
-
-function inline(text: string, key: string): ReactNode[] {
-  return text
-    .split(INLINE)
-    .filter((s) => s !== '')
-    .map((part, i) => {
-      const k = `${key}-${i}`;
-      if (/^\*\*[^*]+\*\*$/.test(part) || /^__[^_]+__$/.test(part))
-        return <strong key={k}>{part.slice(2, -2)}</strong>;
-      if (/^`[^`]+`$/.test(part))
-        return (
-          <code className="upd-code" key={k}>
-            {part.slice(1, -1)}
-          </code>
-        );
-      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
-      if (link) return <span key={k}>{link[1]}</span>;
-      return <span key={k}>{part}</span>;
-    });
-}
-
-function renderNotes(md: string, lang: string): ReactNode[] {
-  const lines = filterByLang(md, lang).split(/\r?\n/);
-  const nodes: ReactNode[] = [];
-  let list: string[] = [];
-  let key = 0;
-
-  const flushList = () => {
-    if (!list.length) return;
-    nodes.push(
-      <ul className="upd-list" key={`ul-${key++}`}>
-        {list.map((item, i) => (
-          <li key={i}>{inline(item.replace(BULLET, '').trim(), `i-${key}-${i}`)}</li>
-        ))}
-      </ul>,
-    );
-    list = [];
-  };
-
-  for (const raw of lines) {
-    const line = raw.replace(/\s+$/, '');
-    if (!line.trim()) {
-      flushList();
-      continue;
-    }
-    if (BULLET.test(line)) {
-      list.push(line);
-      continue;
-    }
-    flushList();
-    if (HEADING.test(line)) {
-      nodes.push(
-        <h3 className="upd-h" key={`h-${key++}`}>
-          {inline(line.replace(HEADING, '').trim(), `hi-${key}`)}
-        </h3>,
-      );
-    } else if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
-      nodes.push(<div className="upd-hr" key={`hr-${key++}`} />);
-    } else {
-      nodes.push(
-        <p className="upd-p" key={`p-${key++}`}>
-          {inline(line.trim(), `pi-${key}`)}
-        </p>,
-      );
-    }
-  }
-  flushList();
-  return nodes;
 }
 
 const Mark = () => (
@@ -128,12 +35,55 @@ const Mark = () => (
   </svg>
 );
 
+/**
+ * electron-updater 的报错信息是原始英文/JSON（例如
+ * `ZIP file not provided: [{ "url": ... }]`），直接丢给用户不友好。
+ * 这里做两件事：① 只取第一行，去掉冗长堆栈；② 命中已知错误码时给出中文解释。
+ */
+const KNOWN_ERRORS: Array<[RegExp, string]> = [
+  [
+    /ERR_UPDATER_ZIP_FILE_NOT_FOUND|ZIP file not provided/i,
+    '更新包缺少 macOS 所需的 zip 格式，请到 Release 页面手动下载安装。',
+  ],
+  [
+    /ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|Cannot find latest-mac\.yml/i,
+    '未找到更新元数据文件，请检查网络或稍后重试。',
+  ],
+  [
+    /ERR_UPDATER_NO_PUBLISHED_VERSIONS|No published versions/i,
+    '没有可用的发布版本。',
+  ],
+  [
+    /ERR_UPDATER_LATEST_RELEASE_NOT_FOUND/i,
+    '未找到最新的发布版本。',
+  ],
+  [
+    /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|EHOSTUNREACH|ENETUNREACH|socket hang up/i,
+    '无法连接到 GitHub，请检查网络或代理设置后重试。',
+  ],
+  [
+    /ERR_CONNECTION_CLOSED|ERR_CONNECTION_RESET|ERR_CONNECTION_REFUSED|ERR_NETWORK_CHANGED|ERR_INTERNET_DISCONNECTED|ERR_PROXY/i,
+    '无法连接到 GitHub，请检查网络或代理设置后重试。',
+  ],
+];
+
+function formatError(text?: string): string {
+  if (!text) return '';
+  const raw = String(text);
+  for (const [re, msg] of KNOWN_ERRORS) {
+    if (re.test(raw)) return msg;
+  }
+  const firstLine = raw.split('\n')[0].trim();
+  return firstLine.length > 220 ? `${firstLine.slice(0, 220)}…` : firstLine;
+}
+
 export default function UpdateDialog({
   status,
   version,
   notes,
   percent = 0,
   errorText,
+  errorPhase = 'check',
   onDismiss,
   onDownload,
   onRetry,
@@ -164,7 +114,11 @@ export default function UpdateDialog({
 
   const title =
     status === 'error'
-      ? t('update.errorTitle')
+      ? t(
+          errorPhase === 'download'
+            ? 'update.downloadFailed'
+            : 'update.errorTitle',
+        )
       : status === 'downloaded'
         ? t('update.downloaded')
         : t('update.found');
@@ -190,7 +144,13 @@ export default function UpdateDialog({
             <h2 className="upd-title">{title}</h2>
             <p className="upd-sub">
               {status === 'error' ? (
-                <span>{t('update.errorSub')}</span>
+                <span>
+                  {t(
+                    errorPhase === 'download'
+                      ? 'update.downloadFailedSub'
+                      : 'update.errorSub',
+                  )}
+                </span>
               ) : (
                 <>
                   {current && (
@@ -276,7 +236,7 @@ export default function UpdateDialog({
           {status === 'error' && (
             <div className="upd-error">
               <p className="upd-error-text">
-                {errorText || t('update.errorDesc')}
+                {formatError(errorText) || t('update.errorDesc')}
               </p>
             </div>
           )}

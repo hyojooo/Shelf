@@ -82,5 +82,7 @@
   "alert.pasteError": "無法傳送貼上快捷鍵。請在「系統設定 → 隱私權與安全性 → 輔助使用 / 自動化」中允許 Shelf，或改用「複製」後手動貼上。",
   "settings.capturePlaceholder": "— 請按下組合鍵 —",
   "settings.captureHint": "按 Esc 或點擊別處取消",
-  "settings.needModifier": "請至少按住一個修飾鍵（⌘ / ⌃ / ⌥ / ⇧）"
+  "settings.needModifier": "請至少按住一個修飾鍵（⌘ / ⌃ / ⌥ / ⇧）",
+  "update.downloadFailed": "更新失敗",
+  "update.downloadFailedSub": "下載更新時發生問題"
 }

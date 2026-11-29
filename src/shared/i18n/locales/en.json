@@ -82,5 +82,7 @@
   "alert.pasteError": "Couldn't send the paste shortcut. Allow Shelf in System Settings → Privacy & Security → Accessibility / Automation, or use Copy and paste manually.",
   "settings.capturePlaceholder": "— press a shortcut —",
   "settings.captureHint": "Esc or click elsewhere to cancel",
-  "settings.needModifier": "Hold at least one modifier (Cmd / Ctrl / Alt / Shift)"
+  "settings.needModifier": "Hold at least one modifier (Cmd / Ctrl / Alt / Shift)",
+  "update.downloadFailed": "Update Failed",
+  "update.downloadFailedSub": "Something went wrong while downloading the update"
 }

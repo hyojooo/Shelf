@@ -1,6 +1,7 @@
 import { autoUpdater } from 'electron-updater';
 import { BrowserWindow } from 'electron';
 import { IPC } from '../shared/types';
+import { shouldSurfaceUpdateError } from '../shared/updater';
 import { logError, logInfo } from './logger';
 
 autoUpdater.autoDownload = false;
@@ -8,6 +9,16 @@ autoUpdater.autoInstallOnAppQuit = true;
 
 const updateWindows: Array<() => BrowserWindow | null> = [];
 let downloaded = false;
+let checking = false;
+/**
+ * 当前更新操作的阶段。electron-updater 的 `error` 事件既可能来自「检查」
+ * 也可能来自「下载」，必须区分——两者的界面文案与排查方向完全不同。
+ */
+let phase: 'check' | 'download' | null = null;
+/** 本次检查是否由用户主动触发（决定失败时要不要打扰用户） */
+let checkUserInitiated = false;
+/** 本次操作是否已经广播过错误（避免 error 事件 + catch 各播一次） */
+let errorBroadcasted = false;
 
 function broadcast(payload: Record<string, unknown>): void {
   for (const getW of updateWindows) {
@@ -40,7 +51,20 @@ export function setupUpdater(getWindow: () => BrowserWindow | null): void {
   });
   autoUpdater.on('error', (e) => {
     logError(e, 'updater');
-    broadcast({ status: 'error', message: String(e) });
+    const current = phase ?? 'check';
+    // 自动检查失败**不弹窗**：受限网络里连不上 GitHub 非常常见，
+    // 每次启动都弹一个「更新检查失败」只会打扰用户。这种情况只写日志，
+    // 用户主动点「检查更新」时才把错误呈现在界面上。
+    if (!shouldSurfaceUpdateError(current, checkUserInitiated)) {
+      logInfo('[updater] automatic check failed (ignored silently)');
+      return;
+    }
+    broadcast({
+      status: 'error',
+      phase: current,
+      message: String(e instanceof Error ? e.message : e),
+    });
+    errorBroadcasted = true;
   });
 }
 
@@ -55,30 +79,54 @@ export function isUpdateDownloaded(): boolean {
   return downloaded;
 }
 
-export async function checkForUpdates(): Promise<unknown> {
+/**
+ * 检查更新
+ *
+ * @param userInitiated 用户是否主动触发（偏好设置里点「检查更新」）。
+ *   自动检查（启动后 / 每 6 小时）失败时不弹窗，只有用户主动检查才报错。
+ */
+export async function checkForUpdates(userInitiated = false): Promise<unknown> {
+  // 并发保护：自动检查与手动检查可能撞在一起，避免重复请求与重复弹窗
+  if (checking) {
+    logInfo('[updater] check already in progress, skipped');
+    return null;
+  }
+  checking = true;
+  phase = 'check';
+  checkUserInitiated = userInitiated;
+  errorBroadcasted = false;
   try {
+    // 失败时 electron-updater 会先 emit('error') 再 reject，
+    // 错误广播统一由上面的 error 监听器负责，这里只兜底记日志。
     return await autoUpdater.checkForUpdates();
   } catch (e) {
     logError(e, 'updater');
-    broadcast({
-      status: 'error',
-      message: String(e instanceof Error ? e.message : e),
-    });
     return null;
+  } finally {
+    checking = false;
+    phase = null;
   }
 }
 
 export async function downloadUpdate(): Promise<unknown> {
+  downloaded = false;
+  phase = 'download';
+  errorBroadcasted = false;
   try {
-    downloaded = false;
     return await autoUpdater.downloadUpdate();
   } catch (e) {
     logError(e, 'updater');
-    broadcast({
-      status: 'error',
-      message: String(e instanceof Error ? e.message : e),
-    });
+    // 兜底：若 electron-updater 未触发 error 事件，这里补一次广播
+    if (!errorBroadcasted) {
+      broadcast({
+        status: 'error',
+        phase: 'download',
+        message: String(e instanceof Error ? e.message : e),
+      });
+    }
     return null;
+  } finally {
+    phase = null;
   }
 }
 
